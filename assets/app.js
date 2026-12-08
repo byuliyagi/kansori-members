@@ -11,6 +11,8 @@
   var SS_ADMIN = 'kansori.admin.cache.v3';
   var LS_TOKEN = 'kansori.admin.token';
   var SS_TOKEN = 'kansori.admin.session';
+  var TOKEN_HOURS = 24;                       // 서버가 발급하는 세션 토큰 유효 시간
+  var TOKEN_TTL_MS = TOKEN_HOURS * 60 * 60 * 1000;
 
   var state = {
     mode: 'public',
@@ -22,7 +24,6 @@
     seg: 'all',
     q: '',
     dong: '',
-    attend: '',
     view: 'members',
     dongAll: false,
     pending: [],
@@ -32,10 +33,10 @@
 
   var el = {};
   ['eyebrow', 'title', 'mode-btn', 'mode-label', 'lock-btn', 'refresh', 'base-date', 'updated',
-   'sync', 'admin-tag', 'tabs', 'tab-members', 'tab-pending', 'pending-count', 'kpis', 'kpi-attend',
-   'k-total', 'k-attend', 'k-active', 'k-general', 'k-exec', 'k-dong', 'k-rate', 'k-ratio',
+   'sync', 'admin-tag', 'tabs', 'tab-members', 'tab-pending', 'pending-count', 'kpis',
+   'k-total', 'k-active', 'k-general', 'k-exec', 'k-dong', 'k-ratio',
    'view-members', 'view-pending', 'ratio', 'legend', 'dong-hint', 'dongbars', 'dong-more',
-   'q', 'q-clear', 'seg', 'selects', 'f-dong', 'f-attend', 'result-line', 'filter-note', 'csv',
+   'q', 'q-clear', 'seg', 'selects', 'f-dong', 'result-line', 'filter-note', 'csv',
    'list', 'pending-list', 'pending-hint', 'apply', 'foot-sep', 'foot-mode',
    'lock-modal', 'lock-close', 'pass-form', 'pass', 'pass-err', 'unlock', 'remember'
   ].forEach(function (id) {
@@ -68,7 +69,6 @@
     el.modeBtn.setAttribute('aria-label', admin ? '일반 모드로 전환' : '임원 모드로 전환');
 
     el.tabs.hidden = !admin;
-    el.kpiAttend.hidden = !admin;
     el.selects.hidden = !admin;
     el.csv.hidden = !admin;
     el.lockBtn.hidden = !admin;
@@ -80,12 +80,10 @@
     state.seg = 'all';
     state.q = '';
     state.dong = '';
-    state.attend = '';
     state.view = 'members';
     el.q.value = '';
     el.qClear.classList.remove('show');
     el.fDong.value = '';
-    el.fAttend.value = '';
     el.seg.querySelectorAll('button').forEach(function (b) {
       b.setAttribute('aria-pressed', b.dataset.seg === 'all' ? 'true' : 'false');
     });
@@ -132,23 +130,55 @@
     }
   }
 
-  /* ── 토큰 ─────────────────────────────────────────────── */
+  /* 토큰 — 서버와 같은 24시간 유지 */
+  /** 저장된 토큰을 읽습니다. 24시간이 지난 토큰은 지우고 버립니다. */
   function readToken(rememberedOnly) {
-    var t = '';
-    try { t = localStorage.getItem(LS_TOKEN) || ''; } catch (e) {}
-    if (!t && !rememberedOnly) { try { t = sessionStorage.getItem(SS_TOKEN) || ''; } catch (e) {} }
-    return t || '';
+    var raw = '';
+    try { raw = localStorage.getItem(LS_TOKEN) || ''; } catch (e) {}
+    if (!raw && !rememberedOnly) { try { raw = sessionStorage.getItem(SS_TOKEN) || ''; } catch (e) {} }
+    if (!raw) return '';
+
+    var token = '', exp = 0;
+    try {
+      var o = JSON.parse(raw);
+      if (o && o.token) { token = String(o.token); exp = Number(o.exp) || 0; }
+    } catch (e) { token = ''; }        // 예전 형식(문자열)은 만료 시각을 몰라 다시 인증받습니다.
+
+    if (!token) { dropToken(); return ''; }
+    if (exp && exp <= Date.now()) { dropToken(); return ''; }
+    return token;
   }
 
-  function saveToken(token, persist) {
-    state.token = token || '';
+  function dropToken() {
     try { localStorage.removeItem(LS_TOKEN); } catch (e) {}
     try { sessionStorage.removeItem(SS_TOKEN); } catch (e) {}
+  }
+
+  /** exp: 서버가 알려 준 만료 시각(ms). 없으면 지금부터 24시간으로 봅니다. */
+  function saveToken(token, persist, exp) {
+    state.token = token || '';
+    dropToken();
     if (!token) return;
+    var key = persist ? LS_TOKEN : SS_TOKEN;
     try {
-      if (persist) localStorage.setItem(LS_TOKEN, token);
-      else sessionStorage.setItem(SS_TOKEN, token);
+      (persist ? localStorage : sessionStorage).setItem(key, JSON.stringify({
+        token: token, exp: exp || (Date.now() + TOKEN_TTL_MS), at: Date.now()
+      }));
     } catch (e) {}
+  }
+
+  /** 서버 시각 표기(서울 기준 "yyyy-MM-dd HH:mm")를 ms 로. */
+  function serverTime(s) {
+    var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})/);
+    if (!m) return 0;
+    return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).getTime();
+  }
+
+  /** 로그인 응답의 토큰 만료 시각. 알 수 없으면 24시간 뒤. */
+  function tokenExpiry(res) {
+    var at = serverTime(res && res.expiresAt);
+    if (at && at > Date.now()) return at;
+    return Date.now() + TOKEN_TTL_MS;
   }
 
   /* ── 렌더 ─────────────────────────────────────────────── */
@@ -164,11 +194,6 @@
     el.kExec.textContent = '임원 ' + (st.exec || 0) + '명 포함';
     el.kDong.textContent = '참여 ' + (st.dongCount || 0) + '개 동';
     el.kRatio.textContent = d.total ? Math.round((st.general || 0) / d.total * 100) + '%' : '';
-
-    if (isAdmin()) {
-      el.kAttend.textContent = st.attended == null ? '–' : st.attended;
-      el.kRate.textContent = st.attendRate == null ? '' : '참석률 ' + st.attendRate + '% · 불참 ' + (st.absent || 0) + '명';
-    }
 
     el.baseDate.textContent = d.baseDate ? '기준일 ' + d.baseDate : '기준일 정보 없음';
     el.updated.textContent = meta && meta.savedAt
@@ -196,7 +221,7 @@
     var a = Math.round((st.active || 0) / total * 100);
     el.ratio.innerHTML = '<i class="r-active" style="width:' + a + '%"></i>' +
       '<i class="r-general" style="width:' + (100 - a) + '%"></i>';
-    el.ratio.setAttribute('aria-label', '활 động 회원 ' + (st.active || 0) + '명, 일반 회원 ' + (st.general || 0) + '명');
+    el.ratio.setAttribute('aria-label', '활동 회원 ' + (st.active || 0) + '명, 일반 회원 ' + (st.general || 0) + '명');
     el.legend.innerHTML =
       '<span class="k-active"><i></i>활동 회원 <b>' + (st.active || 0) + '명</b> (' + a + '%)</span>' +
       '<span><i></i>일반 회원 <b>' + (st.general || 0) + '명</b> (' + (100 - a) + '%)</span>';
@@ -249,11 +274,7 @@
       if (state.seg === 'exec' && !m.exec) return false;
       if (state.seg === 'active' && m.category !== '활동') return false;
       if (state.seg === 'general' && m.category !== '일반') return false;
-      if (isAdmin()) {
-        if (state.dong && String(m.dong).replace('동', '') !== state.dong) return false;
-        if (state.attend === '1' && !m.attend) return false;
-        if (state.attend === '0' && m.attend) return false;
-      }
+      if (isAdmin() && state.dong && String(m.dong).replace('동', '') !== state.dong) return false;
       if (!q) return true;
       var hay = [m.name, m.dong, m.dongHo].join(' ');
       if (isAdmin()) {
@@ -285,8 +306,6 @@
     if (state.seg === 'active') bits.push('활동 회원');
     if (state.seg === 'general') bits.push('일반 회원');
     if (isAdmin() && state.dong) bits.push(state.dong + '동');
-    if (isAdmin() && state.attend === '1') bits.push('창립총회 참석');
-    if (isAdmin() && state.attend === '0') bits.push('창립총회 미참석');
     if (state.q) bits.push('검색: ' + state.q);
     el.filterNote.textContent = bits.length ? bits.join(' · ') : '';
 
@@ -326,9 +345,7 @@
     var tel = String(m.tel || '');
     var digits = tel.replace(/[^0-9+]/g, '');
     var smsBody = encodeURIComponent('[칸소리] 안녕하세요 ' + m.name + ' 님, ');
-    var badges = KS.badgeHTML(m) + (m.attend
-      ? '<span class="badge attend">총회 참석</span>'
-      : '<span class="badge absent">미참석</span>');
+    var badges = KS.badgeHTML(m);
 
     var telRow = tel
       ? '<div class="m-tel"><a href="tel:' + KS.esc(digits) + '">' + KS.esc(tel) + '</a>' +
@@ -354,7 +371,6 @@
         listField('전문 분야 / 경험', m.expertise) +
         KS.fieldHTML('단지 개선 희망 사항', m.hope, '등록된 내용 없음') +
         (m.note ? '<div class="field"><dt>비고</dt><dd>' + KS.esc(m.note) + '</dd></div>' : '') +
-        '<div class="field"><dt>시트</dt><dd>' + KS.esc(m.row) + '행 · 순번 ' + KS.esc(m.no) + '</dd></div>' +
       '</div>' +
     '</article>';
   }
@@ -496,7 +512,7 @@
         if (!res || !res.ok) throw new Error((res && res.error) || '비밀번호를 확인하지 못했습니다.');
         if (!res.token) throw new Error('세션을 받지 못했습니다. 다시 시도해 주세요.');
 
-        saveToken(res.token, el.remember.checked);
+        saveToken(res.token, el.remember.checked, tokenExpiry(res));
         state.admin = res;
         state.fetched = true;
         try { KS.writeJSON(sessionStorage, SS_ADMIN, { savedAt: res.readAt, data: res }); } catch (ev) {}
@@ -648,7 +664,6 @@
   });
 
   el.fDong.addEventListener('change', function () { state.dong = el.fDong.value; renderList(); });
-  el.fAttend.addEventListener('change', function () { state.attend = el.fAttend.value; renderList(); });
   el.dongMore.addEventListener('click', function () {
     state.dongAll = !state.dongAll;
     renderDong((data() && data().stats) || {});
@@ -716,13 +731,12 @@
     var rows = filtered();
     if (!rows.length) { KS.toast('내보낼 회원이 없습니다.'); return; }
 
-    var head = ['순번', '성명', '동', '호수', '연락처', '회원 구분', '직책', '창립총회 참석',
+    var head = ['순번', '성명', '동', '호수', '연락처', '회원 구분', '직책',
                 '관심 사업 분야', '전문 분야 / 경험', '단지 개선 희망 사항', '비고'];
     var lines = [head.join(',')];
     rows.forEach(function (m) {
       lines.push([
         m.no, m.name, m.dong, m.ho, m.tel, m.categoryLabel, m.role,
-        m.attend ? '참석' : '미참석',
         m.interests.join(' / '), m.expertise.join(' / '), m.hope, m.note
       ].map(csvCell).join(','));
     });

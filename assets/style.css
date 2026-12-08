@@ -18,6 +18,13 @@
   --blue: #1d5fbf;
   --blue-bg: #eaf1fd;
   --slate-bg: #eef2f7;
+  /* 일반 회원 — 연한 로즈·핑크 */
+  --rose: #ab4262;
+  --rose-bg-1: #fdf2f5;
+  --rose-bg-2: #f8dde7;
+  --rose-line: rgba(171, 66, 98, .15);
+  --rose-bar-1: #f7dce6;
+  --rose-bar-2: #eeb9cc;
   --radius: 18px;
   --shadow-s: 0 1px 2px rgba(16, 24, 40, .05), 0 1px 3px rgba(16, 24, 40, .04);
   --shadow-m: 0 2px 6px rgba(16, 24, 40, .05), 0 12px 28px -12px rgba(16, 24, 40, .16);
@@ -157,10 +164,10 @@ a { color: var(--brand); }
 .ratio-bar { display: flex; height: 12px; border-radius: 99px; overflow: hidden; background: var(--line-2); }
 .ratio-bar i { display: block; height: 100%; }
 .ratio-bar .r-active { background: linear-gradient(90deg, var(--brand), var(--brand-2)); }
-.ratio-bar .r-general { background: #c3cedb; }
+.ratio-bar .r-general { background: linear-gradient(90deg, var(--rose-bar-1), var(--rose-bar-2)); }
 .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 11px; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--sub); }
-.legend i { width: 8px; height: 8px; border-radius: 3px; background: #c3cedb; }
+.legend i { width: 8px; height: 8px; border-radius: 3px; background: var(--rose-bar-2); }
 .legend .k-active i { background: var(--brand); }
 .legend b { color: var(--ink); font-weight: 700; }
 
@@ -295,9 +302,9 @@ a { color: var(--brand); }
   box-shadow: inset 0 0 0 1px rgba(11, 107, 91, .12);
 }
 .avatar.general {
-  background: linear-gradient(150deg, #eaeef5, #d9e1ec);
-  color: #48586b;
-  box-shadow: inset 0 0 0 1px rgba(72, 88, 107, .1);
+  background: linear-gradient(150deg, var(--rose-bg-1), var(--rose-bg-2));
+  color: var(--rose);
+  box-shadow: inset 0 0 0 1px var(--rose-line);
 }
 
 .m-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -315,8 +322,6 @@ a { color: var(--brand); }
 }
 .badge.role { background: var(--gold-bg); color: var(--gold); }
 .badge.active { background: #e3f4ef; color: #0b6b5b; }
-.badge.attend { background: var(--blue-bg); color: var(--blue); }
-.badge.absent { background: #f4f5f7; color: #8a94a3; }
 
 .m-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
 .tag {
@@ -453,7 +458,6 @@ a { color: var(--brand); }
 
 /* ── 모드별 레이아웃 ─────────────────────────────────────── */
 body[data-mode="admin"] .kpis {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   margin-top: 12px;
 }
 body[data-mode="admin"] .hero { padding-bottom: 22px; }
@@ -658,12 +662,19 @@ body[data-mode="admin"] #mode-btn { padding: 0 12px; }
     --gold: #e0b060;
     --blue-bg: #14243c;
     --blue: #7fa9e8;
+    --rose: #f0b6c9;
+    --rose-bg-1: #3a2330;
+    --rose-bg-2: #2a1922;
+    --rose-line: rgba(240, 182, 201, .14);
+    --rose-bar-1: #7d4557;
+    --rose-bar-2: #9c5a70;
   }
+  .avatar.general { box-shadow: none; }
   .toolbar { background: rgba(13, 17, 23, .86); border-bottom-color: rgba(35, 42, 51, .8); }
   .seg { background: #1a212a; }
   .tag { background: #1b222b; border-color: #232a33; color: #a9b6c4; }
   .avatar.active { background: linear-gradient(150deg, #14453c, #10554a); color: #86e6cd; box-shadow: none; }
-  .avatar.general { background: linear-gradient(150deg, #263140, #1d2634); color: #a9b6c4; box-shadow: none; }
+  .avatar.general { background: linear-gradient(150deg, var(--rose-bg-1), var(--rose-bg-2)); color: var(--rose); }
   .act.call { background: #12241f; border-color: #1e3a33; }
   .act.sms { background: #141f2e; border-color: #1e2e46; }
   .error-box { background: #241614; border-color: #3a2320; color: #e0a294; }
