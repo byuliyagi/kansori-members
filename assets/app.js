@@ -170,7 +170,7 @@
     el.baseDate.textContent = d.baseDate ? '기준일 ' + d.baseDate : '기준일 정보 없음';
     el.updated.textContent = meta && meta.savedAt
       ? '저장 ' + KS.ago(meta.savedAt)
-      : (d.readAt ? KS.timeLabel(d.readAt).replace(/^\d{4}\.\s*/, '') : '');
+      : (d.readAt ? updatedLabel(d.readAt) : '');
     if (meta && meta.live) el.sync.hidden = false;
 
     renderRatio(st);
@@ -178,6 +178,14 @@
     renderDongOptions(st);
     renderSegCounts(st);
     renderList();
+  }
+
+  function updatedLabel(iso) {
+    var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})/);
+    if (!m) return iso || '';
+    var when = new Date(+m[1], +m[2] - 1, +m[3]);
+    var sameDay = when.toDateString() === new Date().toDateString();
+    return sameDay ? '오늘 ' + m[4] + ':' + m[5] : Number(m[2]) + '. ' + Number(m[3]) + '. ' + m[4] + ':' + m[5];
   }
 
   function renderRatio(st) {
@@ -697,6 +705,8 @@
   function pad(n) { return n < 10 ? '0' + n : String(n); }
 
   /* ── 시작 ─────────────────────────────────────────────── */
+  el.seg.querySelector('[data-seg="active"]').firstChild.nodeValue = '임원·활동 ';
+
   var cachedPub = KS.readJSON(localStorage, LS_PUBLIC);
   if (cachedPub && cachedPub.data) {
     state.pub = cachedPub.data;
