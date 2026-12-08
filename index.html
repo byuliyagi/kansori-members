@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ko" data-mode="public">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b2239">
+<meta name="description" content="죽동 칸타빌 「칸소리」 회원 현황 — 활동·일반 회원과 동별 분포">
+<title>칸소리 회원 현황</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230e7c6b'/%3E%3Ctext x='32' y='44' font-size='34' font-family='-apple-system,Apple SD Gothic Neo,sans-serif' font-weight='700' fill='%23fff' text-anchor='middle'%3E칸%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-mode="public">
+
+<header class="hero">
+  <div class="hero-top">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">칸</span>
+      <div>
+        <p class="eyebrow" id="eyebrow">죽동 칸타빌</p>
+        <h1 id="title">칸소리 회원 현황</h1>
+      </div>
+    </div>
+    <div class="hero-actions">
+      <button class="ghost-btn" id="mode-btn" type="button" aria-label="임원 모드로 전환">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="4" y="10" width="16" height="10" rx="2.5"></rect><path d="M8 10V7.5a4 4 0 0 1 8 0V10"></path>
+        </svg>
+        <span id="mode-label">임원</span>
+      </button>
+      <button class="icon-btn" id="lock-btn" type="button" aria-label="로그아웃" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M15 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3"></path><path d="M10 17l5-5-5-5"></path><path d="M15 12H3"></path>
+        </svg>
+      </button>
+      <button class="icon-btn" id="refresh" type="button" aria-label="새로고침">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36"></path><path d="M21 3v6h-6"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+  <div class="hero-sub">
+    <span id="base-date">기준일 확인 중</span>
+    <span class="dot" aria-hidden="true"></span>
+    <span id="updated">불러오는 중</span>
+    <span class="sync-tag" id="sync" hidden>실시간 연동</span>
+    <span class="sync-tag" id="admin-tag" hidden>임원 모드</span>
+  </div>
+</header>
+
+<div class="tabs" role="tablist" aria-label="임원 모드 화면" id="tabs" hidden>
+  <button type="button" role="tab" id="tab-members" aria-selected="true">회원 명부</button>
+  <button type="button" role="tab" id="tab-pending" aria-selected="false">가입 대기 <b class="tab-badge" id="pending-count" hidden>0</b></button>
+</div>
+
+<section class="kpis" id="kpis" aria-label="요약">
+  <div class="kpi"><div class="kpi-label">총 회원</div><div class="kpi-value"><b id="k-total">–</b><span>명</span></div><div class="kpi-note" id="k-dong">참여 동</div></div>
+  <div class="kpi gold" id="kpi-attend" hidden><div class="kpi-label">창립총회 참석</div><div class="kpi-value"><b id="k-attend">–</b><span>명</span></div><div class="kpi-note" id="k-rate">&nbsp;</div></div>
+  <div class="kpi accent"><div class="kpi-label">활동 회원</div><div class="kpi-value"><b id="k-active">–</b><span>명</span></div><div class="kpi-note" id="k-exec">임원 포함</div></div>
+  <div class="kpi"><div class="kpi-label">일반 회원</div><div class="kpi-value"><b id="k-general">–</b><span>명</span></div><div class="kpi-note" id="k-ratio">&nbsp;</div></div>
+</section>
+
+<div id="view-members">
+  <section class="section">
+    <div class="section-head"><h2>회원 구성</h2><span class="hint">활동 · 일반 회원 비율</span></div>
+    <div class="card">
+      <div class="ratio-bar" id="ratio" role="img" aria-label="활동·일반 회원 비율"></div>
+      <div class="legend" id="legend"></div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head"><h2>동별 분포</h2><span class="hint" id="dong-hint">참여 동</span></div>
+    <div class="card">
+      <div id="dongbars"></div>
+      <button class="more-btn" id="dong-more" type="button" aria-expanded="false">전체 동 보기</button>
+    </div>
+  </section>
+
+  <div class="toolbar">
+    <div class="inner">
+      <div class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.6-3.6"></path>
+        </svg>
+        <input id="q" type="search" inputmode="search" enterkeyhint="search" autocomplete="off"
+               placeholder="이름 또는 동으로 검색" aria-label="이름 또는 동으로 검색">
+        <button class="clear-btn" id="q-clear" type="button" aria-label="검색어 지우기">✕</button>
+      </div>
+      <div class="seg" id="seg" role="group" aria-label="회원 구분 필터">
+        <button type="button" data-seg="all" aria-pressed="true">전체 <i>0</i></button>
+        <button type="button" data-seg="exec" aria-pressed="false" hidden>임원 <i>0</i></button>
+        <button type="button" data-seg="active" aria-pressed="false">활동 <i>0</i></button>
+        <button type="button" data-seg="general" aria-pressed="false">일반 <i>0</i></button>
+      </div>
+      <div class="selects" id="selects" hidden>
+        <select id="f-dong" aria-label="동별 필터">
+          <option value="">전체 동</option>
+        </select>
+        <select id="f-attend" aria-label="총회 참석 필터">
+          <option value="">총회 전체</option>
+          <option value="1">참석</option>
+          <option value="0">미참석</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="result-line">
+    <span id="result-line" aria-live="polite">명부를 불러오는 중…</span>
+    <span class="result-tools">
+      <span id="filter-note"></span>
+      <button class="mini-btn" id="csv" type="button" hidden>CSV</button>
+    </span>
+  </div>
+
+  <main class="list" id="list" aria-label="회원 목록"></main>
+</div>
+
+<div id="view-pending" hidden>
+  <div class="section" style="margin-top:16px">
+    <div class="section-head"><h2>가입 신청 승인</h2><span class="hint" id="pending-hint">대기 0건</span></div>
+    <p class="pending-guide">구글 폼으로 접수된 신청입니다. 승인하면 회원명부와 대외제출용 명부에 바로 반영됩니다.</p>
+  </div>
+  <main class="list" id="pending-list" aria-label="가입 대기 목록"></main>
+</div>
+
+<footer class="foot">
+  <span>죽동 칸타빌 입주민 소통모임 「칸소리」</span>
+  <span><a href="#" id="apply" hidden>가입 신청서</a> <span id="foot-sep" hidden>·</span> <a href="#" id="foot-mode">임원용</a></span>
+</footer>
+
+<!-- 잠금 모달 -->
+<div class="lock-modal" id="lock-modal" hidden>
+  <div class="lock-card" role="dialog" aria-modal="true" aria-labelledby="lock-title">
+    <button class="lock-close" id="lock-close" type="button" aria-label="닫기">✕</button>
+    <div class="lock-mark" aria-hidden="true">칸</div>
+    <h1 id="lock-title">임원용 명부</h1>
+    <p class="desc">연락처와 총회 참석 정보가 포함됩니다</p>
+
+    <form class="pass-form" id="pass-form" autocomplete="off">
+      <input class="pass-input" id="pass" type="password" inputmode="numeric" pattern="[0-9]*"
+             maxlength="12" placeholder="비밀번호" aria-label="비밀번호" autocomplete="current-password">
+      <p class="pass-err" id="pass-err" role="alert"></p>
+      <button class="pass-btn" id="unlock" type="submit">잠금 해제</button>
+      <label class="remember">
+        <input type="checkbox" id="remember" checked>
+        <span>이 기기에서 30일간 유지</span>
+      </label>
+    </form>
+    <p class="lock-foot">비밀번호는 서버에서 확인하며 이 화면에 저장되지 않습니다.</p>
+  </div>
+</div>
+
+<div class="toast" role="status" aria-live="polite"></div>
+
+<script src="assets/config.js"></script>
+<script src="assets/core.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
