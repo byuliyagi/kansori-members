@@ -752,16 +752,31 @@
   // (임원 로그인과 같은 API 를 동시에 부르지 않도록 로그인 중에는 미룹니다.)
   var formLoaded = false;
   var formBusy = false;
+  var LS_FORM = 'kansori.form.v1';
+
+  function applyForm(url) {
+    el.apply.href = url;
+    el.apply.target = '_blank';
+    el.apply.rel = 'noopener';
+    el.apply.hidden = false;
+    el.footSep.hidden = false;
+  }
+
   function loadForm() {
     if (formLoaded || formBusy) return;
     formLoaded = true;
+
+    // 신청서 주소는 거의 바뀌지 않아 7일 동안 기기에 저장해 두고 그대로 씁니다(방문마다 API 호출 없음).
+    var cached = KS.readJSON(localStorage, LS_FORM);
+    if (cached && cached.url && Date.now() - (cached.at || 0) < 7 * 24 * 60 * 60 * 1000) {
+      applyForm(cached.url);
+      return;
+    }
+
     KS.api({ api: 'form' }, { timeout: 12000 }).then(function (res) {
       if (res && res.ok && res.url) {
-        el.apply.href = res.url;
-        el.apply.target = '_blank';
-        el.apply.rel = 'noopener';
-        el.apply.hidden = false;
-        el.footSep.hidden = false;
+        applyForm(res.url);
+        KS.writeJSON(localStorage, LS_FORM, { url: res.url, at: Date.now() });
       }
     }).catch(function () { formLoaded = false; });
   }
