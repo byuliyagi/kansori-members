@@ -99,7 +99,7 @@
   /** 이름 앞 아이콘 — 활동/일반을 두 가지 색으로 구분 */
   function avatarHTML(m) {
     var active = m && m.category === '활동';
-    return '<div class="avatar ' + (active ? 'active' : 'general') + '" aria-hidden="true">' +
+    return '<div class="avatar ' + (active ? 'active' : 'general') + '">' +
       (active ? '활동' : '일반') + '</div>';
   }
 
