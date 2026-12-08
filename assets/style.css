@@ -386,7 +386,7 @@ a { color: var(--brand); }
 .field { display: grid; gap: 3px; }
 .field dt { font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: -.01em; }
 .field dd { margin: 0; font-size: 12.5px; color: var(--ink-2); white-space: pre-line; word-break: break-word; }
-.field dd.empty { color: var(--muted); }
+.field dd.empty { color: var(--muted); }   /* 값이 없을 때: 한 줄 텍스트만, 박스 없음 */
 .detail-toggle {
   grid-column: 1 / -1;
   margin-top: 6px;
@@ -502,8 +502,10 @@ body[data-mode="admin"] #mode-btn { padding: 0 12px; }
 }
 .lock-close:active { background: var(--line-2); }
 
-/* ── 빈/오류 상태 ────────────────────────────────────────── */
-.empty, .error-box {
+/* ── 빈/오류 상태 (목록 전체 안내 문단 전용) ────────────────
+   p.empty 로 한정합니다. 상세 항목의 dd.empty(값 없음)가
+   이 박스 스타일을 물려받아 큰 네모박스로 보이던 문제 방지. */
+p.empty, .error-box {
   margin: 18px 16px;
   padding: 26px 18px;
   text-align: center;
