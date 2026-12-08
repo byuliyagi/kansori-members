@@ -465,16 +465,6 @@ body[data-mode="admin"] #mode-btn svg { display: none; }
 body[data-mode="admin"] #mode-btn { padding: 0 12px; }
 
 .result-tools { display: inline-flex; align-items: center; gap: 8px; }
-.mini-btn {
-  height: 26px; padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--card);
-  color: var(--ink-2);
-  font-size: 11.5px; font-weight: 700;
-  box-shadow: var(--shadow-s);
-}
-.mini-btn:active { background: var(--line-2); }
 
 /* ── 잠금 모달 ──────────────────────────────────────────── */
 .lock-modal {

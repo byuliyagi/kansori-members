@@ -36,7 +36,7 @@
    'sync', 'admin-tag', 'tabs', 'tab-members', 'tab-pending', 'pending-count', 'kpis',
    'k-total', 'k-active', 'k-general', 'k-exec', 'k-dong', 'k-ratio',
    'view-members', 'view-pending', 'ratio', 'legend', 'dong-hint', 'dongbars', 'dong-more',
-   'q', 'q-clear', 'seg', 'selects', 'f-dong', 'result-line', 'filter-note', 'csv',
+   'q', 'q-clear', 'seg', 'selects', 'f-dong', 'result-line', 'filter-note',
    'list', 'pending-list', 'pending-hint', 'apply', 'foot-sep', 'foot-mode',
    'lock-modal', 'lock-close', 'pass-form', 'pass', 'pass-err', 'unlock', 'remember'
   ].forEach(function (id) {
@@ -70,7 +70,6 @@
 
     el.tabs.hidden = !admin;
     el.selects.hidden = !admin;
-    el.csv.hidden = !admin;
     el.lockBtn.hidden = !admin;
     el.adminTag.hidden = !admin;
     el.seg.querySelector('[data-seg="exec"]').hidden = !admin;
@@ -569,7 +568,12 @@
     var call = e.target.closest('.act.call');
     if (call) { location.href = 'tel:' + call.dataset.tel; return; }
     var sms = e.target.closest('.act.sms');
-    if (sms) { location.href = 'sms:' + sms.dataset.sms + '&body=' + sms.dataset.body; return; }
+    // iOS는 sms:<번호>&body=, 안드로이드·기타는 sms:<번호>?body= 로 본문을 붙입니다.
+    if (sms) {
+      var sep = /iPhone|iPad|iPod/i.test(navigator.userAgent) ? '&' : '?';
+      location.href = 'sms:' + sms.dataset.sms + sep + 'body=' + sms.dataset.body;
+      return;
+    }
     var copy = e.target.closest('.act[data-copy]');
     if (copy) { KS.copy(copy.dataset.copy, '연락처를 복사했습니다.'); return; }
 
@@ -681,10 +685,12 @@
         KS.writeJSON(localStorage, LS_PUBLIC, { savedAt: res.readAt || res.serverTime, data: res });
         if (!isAdmin()) renderPage({ live: true });
         if (fromRefresh) KS.toast('최신 명부로 새로고침했습니다.');
+        idle(loadForm);
       })
       .catch(function (err) {
         el.refresh.classList.remove('spin');
         state.fetched = true;
+        idle(loadForm);
         if (state.pub) {
           KS.toast('최신 정보를 받지 못해 저장된 명부를 보여 드립니다.');
           if (!isAdmin()) renderList();
@@ -726,39 +732,6 @@
     else loadPublic(true);
   });
 
-  /* ── CSV ──────────────────────────────────────────────── */
-  el.csv.addEventListener('click', function () {
-    var rows = filtered();
-    if (!rows.length) { KS.toast('내보낼 회원이 없습니다.'); return; }
-
-    var head = ['순번', '성명', '동', '호수', '연락처', '회원 구분', '직책',
-                '관심 사업 분야', '전문 분야 / 경험', '단지 개선 희망 사항', '비고'];
-    var lines = [head.join(',')];
-    rows.forEach(function (m) {
-      lines.push([
-        m.no, m.name, m.dong, m.ho, m.tel, m.categoryLabel, m.role,
-        m.interests.join(' / '), m.expertise.join(' / '), m.hope, m.note
-      ].map(csvCell).join(','));
-    });
-
-    var blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
-    var d = new Date();
-    var stamp = d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate());
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = '칸소리_회원명부_' + stamp + '.csv';
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-    KS.toast(rows.length + '명을 CSV로 내려받았습니다.');
-  });
-
-  function csvCell(v) {
-    var s = String(v == null ? '' : v).replace(/\r\n/g, ' ');
-    return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
-  }
-  function pad(n) { return n < 10 ? '0' + n : String(n); }
-
   /* ── 시작 ─────────────────────────────────────────────── */
   el.seg.querySelector('[data-seg="active"]').firstChild.nodeValue = '임원·활동 ';
 
@@ -774,15 +747,26 @@
   }
   loadPublic(false);
 
-  KS.api({ api: 'form' }, { timeout: 12000 }).then(function (res) {
-    if (res && res.ok && res.url) {
-      el.apply.href = res.url;
-      el.apply.target = '_blank';
-      el.apply.rel = 'noopener';
-      el.apply.hidden = false;
-      el.footSep.hidden = false;
-    }
-  }).catch(function () {});
+  // 가입 신청서 주소는 첫 화면에 필요하지 않으므로, 명부를 그린 뒤 유휴 시간에 받아옵니다.
+  var formLoaded = false;
+  function loadForm() {
+    if (formLoaded) return;
+    formLoaded = true;
+    KS.api({ api: 'form' }, { timeout: 12000 }).then(function (res) {
+      if (res && res.ok && res.url) {
+        el.apply.href = res.url;
+        el.apply.target = '_blank';
+        el.apply.rel = 'noopener';
+        el.apply.hidden = false;
+        el.footSep.hidden = false;
+      }
+    }).catch(function () { formLoaded = false; });
+  }
+  function idle(fn) {
+    if (window.requestIdleCallback) window.requestIdleCallback(fn, { timeout: 2500 });
+    else setTimeout(fn, 400);
+  }
+  setTimeout(loadForm, 4000);
 
   if (/[?&#]admin\b/i.test(location.href)) {
     enterAdmin();

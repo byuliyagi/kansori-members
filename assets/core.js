@@ -10,8 +10,24 @@
 
   /* ── API 호출 (JSONP) ────────────────────────────────────
      Apps Script 응답은 CORS 헤더가 없어 fetch 로 본문을 읽을 수 없습니다.
-     script 태그로 JSONP 를 받아 옵니다. */
+     script 태그로 JSONP 를 받아 옵니다.
+     index.html <head> 가 CSS/JS 를 받는 동안 ?api=public 을 먼저 요청해 두므로,
+     그 응답(window.KS_EARLY)이 있으면 새로 부르지 않고 그대로 이어받습니다. */
   function apiCall(params, opts) {
+    var early = global.KS_EARLY;
+    if (early && !early.used && params && params.api === 'public' && !params.fresh) {
+      early.used = true;
+      return new Promise(function (resolve, reject) {
+        early.then(function (data) {
+          if (data && data.ok) { resolve(data); return; }
+          rawCall(params, opts).then(resolve, reject);
+        });
+      });
+    }
+    return rawCall(params, opts);
+  }
+
+  function rawCall(params, opts) {
     opts = opts || {};
     return new Promise(function (resolve, reject) {
       if (!API) { reject(new Error('API 주소가 설정되지 않았습니다.')); return; }

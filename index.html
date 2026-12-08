@@ -10,7 +10,44 @@
 <link rel="preconnect" href="https://script.google.com" crossorigin>
 <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <link rel="dns-prefetch" href="https://script.google.com">
-<link rel="stylesheet" href="assets/style.css?v=20261208-154408">
+<link rel="dns-prefetch" href="https://script.googleusercontent.com">
+<link rel="stylesheet" href="assets/style.css?v=20261208-fix5">
+<script>
+/* 조기 프리페치 — CSS/JS(config·core·app)를 내려받는 동안 ?api=public 을 먼저 요청합니다.
+   응답은 window.KS_EARLY 로 넘겨 core.js 가 그대로 이어받습니다(중복 호출 없음).
+   API 주소(https://script.google.com/macros/s/AKfycbzij3Ycxa36arqTaf7u1TLfaRmac1WRLBC2hB_1HBn3CdspP456vm5ew_U9Za090qw_Dg/exec)는 tools/build.py 가 배포 시 채웁니다. */
+(function () {
+  var api = 'https://script.google.com/macros/s/AKfycbzij3Ycxa36arqTaf7u1TLfaRmac1WRLBC2hB_1HBn3CdspP456vm5ew_U9Za090qw_Dg/exec';
+  if (!api || api.indexOf('__') === 0) return;      // 빌드 전 원본: 조기 요청 없음
+  var t0 = (window.performance && performance.now) ? performance.now() : Date.now();
+  var done = false, payload = null, waiters = [];
+
+  function fire(data) {
+    if (done) return;
+    done = true;
+    payload = (data && data.ok) ? data : null;
+    try { window.KS_EARLY.ms = Math.round(((window.performance && performance.now) ? performance.now() : Date.now()) - t0); } catch (e) {}
+    try { delete window.__ksEarlyCb; } catch (e) { window.__ksEarlyCb = undefined; }
+    for (var i = 0; i < waiters.length; i++) { try { waiters[i](payload); } catch (e) {} }
+    waiters.length = 0;
+  }
+
+  window.KS_EARLY = {
+    used: false,
+    ms: 0,
+    then: function (cb) { if (done) { cb(payload); return; } waiters.push(cb); }
+  };
+
+  window.__ksEarlyCb = function (data) { fire(data); };
+
+  var s = document.createElement('script');
+  s.async = true;
+  s.onerror = function () { fire(null); };
+  s.src = api + (api.indexOf('?') >= 0 ? '&' : '?') + 'api=public&callback=__ksEarlyCb&_=' + Date.now();
+  (document.head || document.documentElement).appendChild(s);
+  setTimeout(function () { fire(null); }, 9000);   // 늦으면 core.js 가 평소처럼 직접 요청
+})();
+</script>
 </head>
 <body data-mode="public">
 
@@ -114,11 +151,12 @@
     <span id="result-line" aria-live="polite">명부를 불러오는 중…</span>
     <span class="result-tools">
       <span id="filter-note"></span>
-      <button class="mini-btn" id="csv" type="button" hidden>CSV</button>
     </span>
   </div>
 
-  <main class="list" id="list" aria-label="회원 목록"></main>
+  <main class="list" id="list" aria-label="회원 목록">
+    <div class="skeleton"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
+  </main>
 </div>
 
 <div id="view-pending" hidden>
@@ -165,8 +203,8 @@
 
 <div class="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=20261208-154408"></script>
-<script src="assets/core.js?v=20261208-154408"></script>
-<script src="assets/app.js?v=20261208-154408"></script>
+<script src="assets/config.js?v=20261208-fix5"></script>
+<script src="assets/core.js?v=20261208-fix5"></script>
+<script src="assets/app.js?v=20261208-fix5"></script>
 </body>
 </html>
