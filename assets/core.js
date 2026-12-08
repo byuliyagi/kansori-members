@@ -96,13 +96,18 @@
     return s ? s.charAt(0) : '·';
   }
 
+  /** 이름 앞 아이콘 — 활동/일반을 두 가지 색으로 구분 */
+  function avatarHTML(m) {
+    var active = m && m.category === '활동';
+    return '<div class="avatar ' + (active ? 'active' : 'general') + '" aria-hidden="true">' +
+      (active ? '활동' : '일반') + '</div>';
+  }
+
   /* ── 렌더 조각 ────────────────────────────────────────── */
   function badgeHTML(m) {
-    var out = '';
-    if (m.role) out += '<span class="badge role">' + esc(m.role) + '</span>';
-    if (m.category === '활동') out += '<span class="badge active">활동 회원</span>';
-    else out += '<span class="badge">일반 회원</span>';
-    return out;
+    // 활동/일반 구분은 이름 앞 아바타가 맡습니다(이름 옆 배지는 직책만).
+    if (m.role) return '<span class="badge role">' + esc(m.role) + '</span>';
+    return '';
   }
 
   function tagsHTML(list, max) {
@@ -178,6 +183,7 @@
     timeLabel: timeLabel,
     ago: ago,
     initial: initial,
+    avatarHTML: avatarHTML,
     badgeHTML: badgeHTML,
     tagsHTML: tagsHTML,
     fieldHTML: fieldHTML,

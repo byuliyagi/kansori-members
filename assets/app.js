@@ -25,7 +25,9 @@
     attend: '',
     view: 'members',
     dongAll: false,
-    pending: []
+    pending: [],
+    pendingAt: 0,
+    pendingLoading: false
   };
 
   var el = {};
@@ -304,12 +306,11 @@
   function publicCard(m) {
     var id = 'd' + (m.no || 0) + '-' + String(m.name).length;
     return '<article class="member no-actions' + (m.exec ? ' is-exec' : '') + '">' +
-      '<div class="avatar" aria-hidden="true">' + KS.esc(KS.initial(m.name)) + '</div>' +
+      KS.avatarHTML(m) +
       '<div>' +
         '<div class="m-top"><span class="m-name">' + KS.esc(m.name) + '</span>' +
           '<span class="m-badges">' + KS.badgeHTML(m) + '</span></div>' +
         '<div class="m-unit">' + KS.esc(m.dongHo || m.dong || '동 정보 없음') + '</div>' +
-        KS.tagsHTML(m.expertise, 2) +
       '</div>' +
       chevron(id) +
       '<div class="expand" id="' + id + '" hidden>' +
@@ -339,13 +340,12 @@
       : '<div class="m-tel"><span class="none">연락처 없음</span></div>';
 
     return '<article class="member admin' + (m.exec ? ' is-exec' : '') + '">' +
-      '<div class="avatar" aria-hidden="true">' + KS.esc(KS.initial(m.name)) + '</div>' +
+      KS.avatarHTML(m) +
       '<div>' +
         '<div class="m-top"><span class="m-name">' + KS.esc(m.name) + '</span>' +
           '<span class="m-badges">' + badges + '</span></div>' +
         '<div class="m-unit">' + KS.esc(m.dongHo || '동·호수 없음') + '</div>' +
         telRow +
-        KS.tagsHTML(m.expertise, 2) +
       '</div>' +
       chevron(id) +
       '<div class="expand" id="' + id + '" hidden>' +
@@ -387,19 +387,33 @@
     el.pendingHint.textContent = n ? '대기 ' + n + '건' : '대기 중인 신청이 없습니다';
   }
 
-  function loadPending() {
+  function setPendingData(list, counts) {
+    state.pending = list || [];
+    state.pendingAt = Date.now();
+    setPendingBadge((counts && counts.waiting) || state.pending.length);
+    renderPending();
+  }
+
+  function loadPending(force) {
     if (!state.token) return;
-    KS.api({ api: 'pending', token: state.token }, { timeout: 18000 })
+    // 방금 받은 목록이 있으면 다시 부르지 않습니다(중복 호출 제거).
+    if (!force && state.pendingAt && Date.now() - state.pendingAt < 60000) {
+      renderPending();
+      return;
+    }
+    if (state.pendingLoading) return;
+    state.pendingLoading = true;
+    KS.api({ api: 'pending', token: state.token, fresh: force ? 1 : undefined }, { timeout: 18000 })
       .then(function (res) {
+        state.pendingLoading = false;
         if (!res || !res.ok) {
           if (res && res.code === 'auth') { handleAuthLost(); return; }
           throw new Error((res && res.error) || '가입 대기 목록을 불러오지 못했습니다.');
         }
-        state.pending = res.pending || [];
-        setPendingBadge((res.counts && res.counts.waiting) || 0);
-        renderPending();
+        setPendingData(res.pending, res.counts);
       })
       .catch(function (err) {
+        state.pendingLoading = false;
         el.pendingList.innerHTML = '<p class="empty"><b>불러오지 못했습니다</b>' + KS.esc(err.message || '') + '</p>';
       });
   }
@@ -457,7 +471,8 @@
         state.fetched = true;
         try { KS.writeJSON(sessionStorage, SS_ADMIN, { savedAt: res.readAt, data: res }); } catch (e) {}
         renderPage({ live: true });
-        loadPending();
+        if (res.pending) setPendingData(res.pending, res.counts);
+        else loadPending();
       })
       .catch(function (err) {
         if (isAdmin()) handleAuthLost();
@@ -487,8 +502,10 @@
         try { KS.writeJSON(sessionStorage, SS_ADMIN, { savedAt: res.readAt, data: res }); } catch (ev) {}
         closeLock();
         setMode('admin', { verified: true });
+        // login 응답에 명부와 가입대기가 함께 옵니다 — 추가 호출 없음
+        if (res.pending) setPendingData(res.pending, res.counts);
+        else loadPending();
         renderPage({ live: true });
-        loadPending();
         KS.toast('임원 모드로 전환했습니다.');
       })
       .catch(function (err) {
@@ -532,22 +549,29 @@
   /* ── 목록 이벤트 ──────────────────────────────────────── */
   el.list.addEventListener('click', function (e) {
     var toggle = e.target.closest('.card-chevron');
-    if (toggle) {
-      var card = toggle.closest('.member');
-      var box = card.querySelector('.expand');
-      var open = toggle.getAttribute('aria-expanded') === 'true';
-      toggle.setAttribute('aria-expanded', open ? 'false' : 'true');
-      toggle.setAttribute('aria-label', open ? '자세히 보기' : '접기');
-      box.hidden = open;
-      return;
-    }
+    if (toggle) { toggleCard(toggle.closest('.member')); return; }
     var call = e.target.closest('.act.call');
     if (call) { location.href = 'tel:' + call.dataset.tel; return; }
     var sms = e.target.closest('.act.sms');
     if (sms) { location.href = 'sms:' + sms.dataset.sms + '&body=' + sms.dataset.body; return; }
     var copy = e.target.closest('.act[data-copy]');
-    if (copy) { KS.copy(copy.dataset.copy, '연락처를 복사했습니다.'); }
+    if (copy) { KS.copy(copy.dataset.copy, '연락처를 복사했습니다.'); return; }
+
+    // 카드 어디를 눌러도 상세가 열립니다(상세 안·전화번호 링크 제외).
+    var card = e.target.closest('.member');
+    if (card && !e.target.closest('.expand') && !e.target.closest('a')) toggleCard(card);
   });
+
+  function toggleCard(card) {
+    if (!card) return;
+    var toggle = card.querySelector('.card-chevron');
+    var box = card.querySelector('.expand');
+    if (!toggle || !box) return;
+    var open = toggle.getAttribute('aria-expanded') === 'true';
+    toggle.setAttribute('aria-expanded', open ? 'false' : 'true');
+    toggle.setAttribute('aria-label', open ? '자세히 보기' : '접기');
+    box.hidden = open;
+  }
 
   el.pendingList.addEventListener('click', function (e) {
     var b = e.target.closest('button[data-act]');
@@ -555,33 +579,49 @@
     var row = Number(b.dataset.row);
     var item = state.pending.filter(function (p) { return p.row === row; })[0];
     if (!item) return;
+    var act = b.dataset.act;
 
-    if (b.dataset.act === 'approve') {
+    if (act === 'approve') {
       if (!confirm(item.name + ' 님(' + item.dongHo + ')을 ' + item.categoryLabel + '로 명부에 반영할까요?')) return;
-      b.disabled = true;
-      KS.api({ api: 'approve', row: row, token: state.token }, { timeout: 25000 })
-        .then(function (res) {
-          b.disabled = false;
-          if (!res || !res.ok) throw new Error((res && res.error) || '승인하지 못했습니다.');
-          KS.toast(res.message || '명부에 반영했습니다.');
-          loadPending();
-          loadAdmin(true);
-        })
-        .catch(function (err) { b.disabled = false; KS.toast(err.message || '승인하지 못했습니다.'); });
+    } else if (!confirm(item.name + ' 님의 가입 신청을 반려할까요?\n명부에는 반영되지 않습니다.')) {
       return;
     }
-
-    if (!confirm(item.name + ' 님의 가입 신청을 반려할까요?\n명부에는 반영되지 않습니다.')) return;
-    b.disabled = true;
-    KS.api({ api: 'reject', row: row, token: state.token }, { timeout: 25000 })
-      .then(function (res) {
-        b.disabled = false;
-        if (!res || !res.ok) throw new Error((res && res.error) || '반려하지 못했습니다.');
-        KS.toast(res.message || '반려했습니다.');
-        loadPending();
-      })
-      .catch(function (err) { b.disabled = false; KS.toast(err.message || '반려하지 못했습니다.'); });
+    handlePendingAction(item, act);
   });
+
+  /** 승인·반려 — 누른 즉시 화면에 반영하고, 실패하면 되돌립니다. */
+  function handlePendingAction(item, act) {
+    var row = item.row;
+    var label = act === 'approve' ? '승인' : '반려';
+    var snapshot = state.pending.slice();
+
+    state.pending = state.pending.filter(function (p) { return p.row !== row; });
+    state.pendingAt = Date.now();
+    setPendingBadge(state.pending.length);
+    renderPending();
+
+    KS.api({ api: act, row: row, token: state.token }, { timeout: 25000 })
+      .then(function (res) {
+        if (!res || !res.ok) throw new Error((res && res.error) || (label + '하지 못했습니다.'));
+        // 응답에 최신 가입대기·명부가 함께 옵니다 — 다시 조회하지 않습니다.
+        if (res.pending) setPendingData(res.pending, res.counts);
+        else loadPending(true);
+        if (res.members) {
+          state.admin = res;
+          state.fetched = true;
+          try { KS.writeJSON(sessionStorage, SS_ADMIN, { savedAt: res.readAt, data: res }); } catch (e) {}
+          renderPage({ live: true });
+        }
+        KS.toast(res.message || (label + '했습니다.'));
+      })
+      .catch(function (err) {
+        state.pending = snapshot;
+        state.pendingAt = Date.now();
+        setPendingBadge(snapshot.length);
+        renderPending();
+        KS.toast(err.message || (label + '하지 못했습니다.'));
+      });
+  }
 
   el.tabMembers.addEventListener('click', function () { setView('members'); });
   el.tabPending.addEventListener('click', function () { setView('pending'); });
@@ -617,7 +657,7 @@
   /* ── 불러오기 ─────────────────────────────────────────── */
   function loadPublic(fromRefresh) {
     el.refresh.classList.add('spin');
-    KS.api({ api: 'public' }, { timeout: fromRefresh ? 20000 : 15000 })
+    KS.api({ api: 'public', fresh: fromRefresh ? 1 : undefined }, { timeout: fromRefresh ? 20000 : 15000 })
       .then(function (res) {
         el.refresh.classList.remove('spin');
         state.fetched = true;
@@ -647,7 +687,7 @@
   function loadAdmin(quiet) {
     if (!state.token) return;
     if (!quiet) el.refresh.classList.add('spin');
-    KS.api({ api: 'admin', token: state.token }, { timeout: 20000 })
+    KS.api({ api: 'admin', token: state.token, fresh: quiet ? undefined : 1 }, { timeout: 20000 })
       .then(function (res) {
         el.refresh.classList.remove('spin');
         if (!res || !res.ok) {
@@ -667,7 +707,7 @@
   }
 
   el.refresh.addEventListener('click', function () {
-    if (isAdmin()) { loadAdmin(false); loadPending(); }
+    if (isAdmin()) { loadAdmin(false); loadPending(true); }
     else loadPublic(true);
   });
 
