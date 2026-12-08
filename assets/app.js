@@ -62,6 +62,7 @@
     document.title = admin ? '칸소리 회원 명부 (임원용)' : '칸소리 회원 현황';
 
     el.modeLabel.textContent = admin ? '일반 모드' : '임원';
+    el.footMode.textContent = admin ? '일반 모드' : '임원용';
     el.modeBtn.setAttribute('aria-label', admin ? '일반 모드로 전환' : '임원 모드로 전환');
 
     el.tabs.hidden = !admin;
