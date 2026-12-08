@@ -762,6 +762,9 @@
   /* ── 시작 ─────────────────────────────────────────────── */
   el.seg.querySelector('[data-seg="active"]').firstChild.nodeValue = '임원·활동 ';
 
+  // 만료된 임원 세션(24시간)은 열어도 없도록 처음에 청소합니다.
+  readToken(false);
+
   var cachedPub = KS.readJSON(localStorage, LS_PUBLIC);
   if (cachedPub && cachedPub.data) {
     state.pub = cachedPub.data;
